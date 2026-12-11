@@ -1,0 +1,326 @@
+name: release
+run-name: release ${{ inputs.version || inputs.core_ref }} (core=${{ inputs.core_ref }}, ui=${{ inputs.ui_ref }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      core_ref:
+        description: 'kvass-core tag, branch, or commit SHA'
+        required: true
+        default: main
+      ui_ref:
+        description: 'kvass-ui tag, branch, or commit SHA'
+        required: true
+        default: main
+      version:
+        description: 'Release version tag (e.g. v0.5.3; defaults to core_ref if it starts with v)'
+        required: false
+        default: ''
+      publish:
+        description: 'Publish GitHub Release (false = dry-run)'
+        type: boolean
+        default: true
+      prerelease:
+        description: 'Mark GitHub Release as pre-release'
+        type: boolean
+        default: true
+      targets:
+        description: 'all, or comma/space-separated targets (subset disables publish)'
+        required: false
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.version || inputs.core_ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      do_publish: ${{ steps.meta.outputs.do_publish }}
+      matrix: ${{ steps.meta.outputs.matrix }}
+      core_sha: ${{ steps.pins.outputs.core_sha }}
+      core_short: ${{ steps.pins.outputs.core_short }}
+      ui_sha: ${{ steps.pins.outputs.ui_sha }}
+      ui_short: ${{ steps.pins.outputs.ui_short }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: _cicd
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Install age v1.4.0
+        run: _cicd/scripts/install-age.sh
+
+      - name: Validate encryption secrets
+        env:
+          RELEASE_AGE_PUBLIC_KEY: ${{ secrets.RELEASE_AGE_PUBLIC_KEY }}
+          ARTIFACT_TRANSIT_KEY: ${{ secrets.ARTIFACT_TRANSIT_KEY }}
+        run: _cicd/scripts/validate-secrets.sh
+
+      - name: Validate inputs and build matrix
+        id: meta
+        env:
+          INPUT_CORE_REF: ${{ inputs.core_ref }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+          INPUT_TARGETS: ${{ inputs.targets }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 _cicd/scripts/prepare.py
+
+      - name: Checkout kvass-core to pin commit
+        uses: actions/checkout@v7
+        with:
+          repository: kvassnet/kvass-core
+          ref: ${{ inputs.core_ref }}
+          path: _core
+          ssh-key: ${{ secrets.KVASS_CORE_DEPLOY_KEY }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Checkout kvass-ui to pin commit
+        uses: actions/checkout@v7
+        with:
+          repository: kvassnet/kvass-ui
+          ref: ${{ inputs.ui_ref }}
+          path: _ui
+          ssh-key: ${{ secrets.KVASS_UI_DEPLOY_KEY }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Record pinned commit SHAs
+        id: pins
+        run: |
+          {
+            echo "core_sha=$(git -C _core rev-parse HEAD)"
+            echo "core_short=$(git -C _core rev-parse --short=8 HEAD)"
+            echo "ui_sha=$(git -C _ui rev-parse HEAD)"
+            echo "ui_short=$(git -C _ui rev-parse --short=8 HEAD)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Clean temporary checkouts
+        if: always()
+        run: rm -rf _core _ui _cicd
+
+  ui:
+    needs: prepare
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: _cicd
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - uses: actions/checkout@v7
+        with:
+          repository: kvassnet/kvass-ui
+          ref: ${{ needs.prepare.outputs.ui_sha }}
+          path: kvass-ui
+          ssh-key: ${{ secrets.KVASS_UI_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Install age v1.4.0
+        run: _cicd/scripts/install-age.sh
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: kvass-ui/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: kvass-ui/pnpm-lock.yaml
+
+      - name: Build kvass-ui
+        run: |
+          pnpm -C kvass-ui install --frozen-lockfile
+          pnpm -C kvass-ui check
+          pnpm -C kvass-ui build
+          test -f kvass-ui/dist/index.html
+
+      - name: Encrypt kvass-ui bundle for transit
+        env:
+          ARTIFACT_TRANSIT_KEY: ${{ secrets.ARTIFACT_TRANSIT_KEY }}
+        run: _cicd/scripts/ui-transit.sh encrypt kvass-ui/dist "${{ runner.temp }}/ui-out/kvass-ui-dist.tar.gz.age"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kvass-ui-dist-enc
+          path: ${{ runner.temp }}/ui-out/kvass-ui-dist.tar.gz.age
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Clean temporary UI files
+        if: always()
+        run: rm -rf kvass-ui _cicd "$RUNNER_TEMP/ui-out"
+
+  build:
+    needs: [prepare, ui]
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: _cicd
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - uses: actions/checkout@v7
+        with:
+          repository: kvassnet/kvass-core
+          ref: ${{ needs.prepare.outputs.core_sha }}
+          path: core
+          ssh-key: ${{ secrets.KVASS_CORE_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: kvass-ui-dist-enc
+          path: ${{ runner.temp }}/ui-enc
+
+      - name: Install age v1.4.0 (POSIX)
+        if: matrix.os != 'windows'
+        run: _cicd/scripts/install-age.sh
+
+      - name: Install age v1.4.0 (Windows)
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: '& _cicd\scripts\install-age.ps1'
+
+      - name: Decrypt kvass-ui bundle (POSIX)
+        if: matrix.os != 'windows'
+        env:
+          ARTIFACT_TRANSIT_KEY: ${{ secrets.ARTIFACT_TRANSIT_KEY }}
+        run: _cicd/scripts/ui-transit.sh decrypt "${{ runner.temp }}/ui-enc/kvass-ui-dist.tar.gz.age" core/resources/ui
+
+      - name: Decrypt kvass-ui bundle (Windows)
+        if: matrix.os == 'windows'
+        shell: pwsh
+        env:
+          ARTIFACT_TRANSIT_KEY: ${{ secrets.ARTIFACT_TRANSIT_KEY }}
+        run: '& _cicd\scripts\ui-transit.ps1 -EncFile "$env:RUNNER_TEMP\ui-enc\kvass-ui-dist.tar.gz.age" -TargetDir "core\resources\ui"'
+
+      - name: Build & verify (Darwin aarch64, Apple Clang)
+        if: matrix.os == 'darwin'
+        run: _cicd/scripts/build-darwin-arm64.sh core "${{ needs.prepare.outputs.version }}"
+
+      - name: Build & verify (Linux aarch64, GCC musl static)
+        if: matrix.os == 'linux' && matrix.libc == 'musl'
+        run: _cicd/scripts/build-linux-arm64.sh core "${{ needs.prepare.outputs.version }}"
+
+      - name: Build & verify (Linux amd64, GCC glibc)
+        if: matrix.os == 'linux' && matrix.libc == 'glibc'
+        run: _cicd/scripts/build-linux-amd64.sh core "${{ needs.prepare.outputs.version }}"
+
+      - name: Build & verify (Windows amd64, MSVC)
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: '& _cicd\scripts\build-windows-amd64.ps1 -CoreDir "core" -Version "${{ needs.prepare.outputs.version }}"'
+
+      - name: Build & verify (Android aarch64, NDK Clang Bionic)
+        if: matrix.os == 'android'
+        run: _cicd/scripts/build-android-arm64.sh core "${{ needs.prepare.outputs.version }}"
+
+      - name: Encrypt release archive and record plaintext SHA-256 (POSIX)
+        if: matrix.os != 'windows'
+        env:
+          RELEASE_AGE_PUBLIC_KEY: ${{ secrets.RELEASE_AGE_PUBLIC_KEY }}
+        run: _cicd/scripts/encrypt-release.sh core "${{ needs.prepare.outputs.version }}" "${{ matrix.target }}" "${{ matrix.name }}" "${{ matrix.os }}" "${{ matrix.arch }}" "${{ runner.temp }}/dist-enc"
+
+      - name: Encrypt release archive and record plaintext SHA-256 (Windows)
+        if: matrix.os == 'windows'
+        shell: pwsh
+        env:
+          RELEASE_AGE_PUBLIC_KEY: ${{ secrets.RELEASE_AGE_PUBLIC_KEY }}
+        run: '& _cicd\scripts\encrypt-release.ps1 -CoreDir "core" -Version "${{ needs.prepare.outputs.version }}" -TargetLabel "${{ matrix.target }}" -TargetName "${{ matrix.name }}" -OutDir "$env:RUNNER_TEMP\dist-enc"'
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.name }}
+          path: |
+            ${{ runner.temp }}/dist-enc/*.age
+            ${{ runner.temp }}/dist-enc/plain-*.tsv
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Clean workspace and temporary files (POSIX)
+        if: always() && matrix.os != 'windows'
+        run: |
+          if [ "$(uname -s)" = "Linux" ]; then
+            sudo rm -rf "${GITHUB_WORKSPACE:?}"/* "${GITHUB_WORKSPACE:?}"/.[!.]* "$RUNNER_TEMP/dist-enc" "$RUNNER_TEMP/ui-enc" || true
+          else
+            rm -rf "${GITHUB_WORKSPACE:?}"/* "${GITHUB_WORKSPACE:?}"/.[!.]* "$RUNNER_TEMP/dist-enc" "$RUNNER_TEMP/ui-enc" || true
+          fi
+
+      - name: Clean workspace and temporary files (Windows)
+        if: always() && matrix.os == 'windows'
+        shell: pwsh
+        run: |
+          Get-ChildItem -Force $env:GITHUB_WORKSPACE | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force (Join-Path $env:RUNNER_TEMP "dist-enc"), (Join-Path $env:RUNNER_TEMP "ui-enc") -ErrorAction SilentlyContinue
+
+  release:
+    needs: [prepare, build]
+    if: needs.prepare.outputs.do_publish == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: _cicd
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+
+      - name: Generate SHA256SUMS and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          CORE_SHORT: ${{ needs.prepare.outputs.core_short }}
+          UI_SHORT: ${{ needs.prepare.outputs.ui_short }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: _cicd/scripts/publish-release.sh dist
+
+      - name: Clean temporary release files
+        if: always()
+        run: rm -rf dist _cicd
+
+  cleanup:
+    needs: [prepare, ui, build, release]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: _cicd
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Delete temporary workflow artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DO_PUBLISH: ${{ needs.prepare.outputs.do_publish }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: _cicd/scripts/cleanup-artifacts.sh
