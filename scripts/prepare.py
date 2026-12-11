@@ -63,6 +63,9 @@ def main() -> None:
         sys.exit(1)
 
     if publish:
+        import urllib.parse
+
+        encoded_ver = urllib.parse.quote(version, safe="")
         proc = subprocess.run(
             ["gh", "release", "view", version, "--repo", repo],
             stdout=subprocess.DEVNULL,
@@ -70,6 +73,24 @@ def main() -> None:
         )
         if proc.returncode == 0:
             print(f"ERROR: release '{version}' already exists in {repo}", file=sys.stderr)
+            sys.exit(1)
+
+        tag_proc = subprocess.run(
+            ["gh", "api", f"repos/{repo}/git/ref/tags/{encoded_ver}"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if tag_proc.returncode == 0:
+            print(f"ERROR: tag '{version}' already exists in {repo}", file=sys.stderr)
+            sys.exit(1)
+
+        branch_proc = subprocess.run(
+            ["gh", "api", f"repos/{repo}/branches/build"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if branch_proc.returncode != 0:
+            print(f"ERROR: branch 'build' does not exist in {repo}", file=sys.stderr)
             sys.exit(1)
 
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:

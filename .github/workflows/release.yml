@@ -286,6 +286,13 @@ jobs:
           sparse-checkout: scripts
           persist-credentials: false
 
+      - uses: actions/checkout@v7
+        with:
+          ref: build
+          path: release-repo
+          fetch-depth: 1
+          persist-credentials: true
+
       - uses: actions/download-artifact@v8
         with:
           pattern: dist-*
@@ -299,11 +306,11 @@ jobs:
           CORE_SHORT: ${{ needs.prepare.outputs.core_short }}
           UI_SHORT: ${{ needs.prepare.outputs.ui_short }}
           PRERELEASE: ${{ inputs.prerelease }}
-        run: _cicd/scripts/publish-release.sh dist
+        run: _cicd/scripts/publish-release.sh dist release-repo
 
       - name: Clean temporary release files
         if: always()
-        run: rm -rf dist _cicd
+        run: rm -rf dist _cicd release-repo
 
   cleanup:
     needs: [prepare, ui, build, release]

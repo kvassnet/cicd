@@ -2,6 +2,7 @@
 set -euo pipefail
 
 dist_dir="${1:-dist}"
+release_repo="${2:?usage: publish-release.sh <dist_dir> <release_repo>}"
 targets=(darwin-arm64 linux-arm64 linux-amd64 windows-amd64 android-arm64)
 
 test -f "${dist_dir}/kvass-core-${VERSION}-darwin-arm64.tar.gz.age"
@@ -39,12 +40,26 @@ trap 'rm -f "$notes_file"' EXIT
 
 cat "$notes_file"
 
+readme="${release_repo}/README.md"
+if [ -s "$readme" ] && [ "$(tail -c 1 "$readme" | wc -l)" -eq 0 ]; then
+  printf '\n' >> "$readme"
+fi
+printf '\n## %s\n\n- kvass-core: `%s`\n- kvass-ui: `%s`\n' \
+  "$VERSION" "$CORE_SHORT" "$UI_SHORT" >> "$readme"
+
+git -C "$release_repo" config user.name "github-actions[bot]"
+git -C "$release_repo" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+git -C "$release_repo" add README.md
+git -C "$release_repo" commit -m "release: ${VERSION}"
+git -C "$release_repo" tag -a "$VERSION" -m "Release ${VERSION}"
+git -C "$release_repo" push --atomic origin HEAD:refs/heads/build "refs/tags/${VERSION}"
+
 args=(
   release create "$VERSION"
   "${dist_dir}"/kvass-core-*.age
   "${dist_dir}/SHA256SUMS"
   --repo "$GITHUB_REPOSITORY"
-  --target "${GITHUB_REF_NAME:-main}"
+  --verify-tag
   --title "$VERSION"
   --notes-file "$notes_file"
 )
