@@ -154,8 +154,8 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: kvass-ui-dist-enc
           path: ${{ runner.temp }}/ui-out/kvass-ui-dist.tar.gz.age
+          archive: false
           retention-days: 1
           if-no-files-found: error
 
@@ -187,7 +187,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: kvass-ui-dist-enc
+          name: kvass-ui-dist.tar.gz.age
           path: ${{ runner.temp }}/ui-enc
 
       - name: Install age v1.4.0 (POSIX)
@@ -252,6 +252,7 @@ jobs:
           path: |
             ${{ runner.temp }}/dist-enc/*.age
             ${{ runner.temp }}/dist-enc/plain-*.tsv
+          compression-level: 0
           retention-days: 1
           if-no-files-found: error
 

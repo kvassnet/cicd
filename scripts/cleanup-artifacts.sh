@@ -9,7 +9,7 @@ fi
 while IFS=$'\t' read -r aid aname; do
   [ -n "$aid" ] || continue
   delete=false
-  if [ "$aname" = "kvass-ui-dist-enc" ]; then
+  if [ "$aname" = "kvass-ui-dist.tar.gz.age" ]; then
     delete=true
   elif [ "${DO_PUBLISH:-false}" = "true" ] || [ "${BUILD_RESULT:-}" != "success" ]; then
     delete=true
