@@ -324,4 +324,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DO_PUBLISH: ${{ needs.prepare.outputs.do_publish }}
           BUILD_RESULT: ${{ needs.build.result }}
+          RELEASE_RESULT: ${{ needs.release.result }}
         run: _cicd/scripts/cleanup-artifacts.sh

@@ -11,7 +11,9 @@ while IFS=$'\t' read -r aid aname; do
   delete=false
   if [ "$aname" = "kvass-ui-dist.tar.gz.age" ]; then
     delete=true
-  elif [ "${DO_PUBLISH:-false}" = "true" ] || [ "${BUILD_RESULT:-}" != "success" ]; then
+  elif [ "${BUILD_RESULT:-}" != "success" ]; then
+    delete=true
+  elif [ "${DO_PUBLISH:-false}" = "true" ] && [ "${RELEASE_RESULT:-}" = "success" ]; then
     delete=true
   fi
   if [ "$delete" = "true" ]; then

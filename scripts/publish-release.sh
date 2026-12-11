@@ -44,7 +44,7 @@ args=(
   "${dist_dir}"/kvass-core-*.age
   "${dist_dir}/SHA256SUMS"
   --repo "$GITHUB_REPOSITORY"
-  --target "$GITHUB_SHA"
+  --target "${GITHUB_REF_NAME:-main}"
   --title "$VERSION"
   --notes-file "$notes_file"
 )
