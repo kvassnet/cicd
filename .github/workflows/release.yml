@@ -306,7 +306,7 @@ jobs:
           CORE_SHORT: ${{ needs.prepare.outputs.core_short }}
           UI_SHORT: ${{ needs.prepare.outputs.ui_short }}
           PRERELEASE: ${{ inputs.prerelease }}
-        run: _cicd/scripts/publish-release.sh dist release-repo
+        run: _cicd/scripts/publish-release.sh dist release-repo _cicd/README.md
 
       - name: Clean temporary release files
         if: always()

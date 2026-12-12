@@ -2,7 +2,9 @@
 set -euo pipefail
 
 dist_dir="${1:-dist}"
-release_repo="${2:?usage: publish-release.sh <dist_dir> <release_repo>}"
+release_repo="${2:?usage: publish-release.sh <dist_dir> <release_repo> [base_readme]}"
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+base_readme="${3:-${script_dir}/../README.md}"
 targets=(darwin-arm64 linux-arm64 linux-amd64 windows-amd64 android-arm64)
 
 test -f "${dist_dir}/kvass-core-${VERSION}-darwin-arm64.tar.gz.age"
@@ -40,11 +42,16 @@ trap 'rm -f "$notes_file"' EXIT
 
 cat "$notes_file"
 
+test -f "$base_readme"
 readme="${release_repo}/README.md"
-if [ -s "$readme" ] && [ "$(tail -c 1 "$readme" | wc -l)" -eq 0 ]; then
+cp "$base_readme" "$readme"
+if [ -s "$readme" ]; then
+  if [ "$(tail -c 1 "$readme" | wc -l)" -eq 0 ]; then
+    printf '\n' >> "$readme"
+  fi
   printf '\n' >> "$readme"
 fi
-printf '\n## %s\n\n- kvass-core: `%s`\n- kvass-ui: `%s`\n' \
+printf '## %s\n\n- kvass-core: `%s`\n- kvass-ui: `%s`\n' \
   "$VERSION" "$CORE_SHORT" "$UI_SHORT" >> "$readme"
 
 git -C "$release_repo" config user.name "github-actions[bot]"
