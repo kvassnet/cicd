@@ -13,7 +13,7 @@ docker run --rm \
   -e HOST_UID="$(id -u)" \
   -e HOST_GID="$(id -g)" \
   -v "$core_dir:/work" -w /work \
-  alpine:3.24 sh -euxc '
+  alpine:3.25 sh -euxc '
     apk add --no-cache build-base cmake ninja git perl linux-headers tar gzip file
     git config --global --add safe.directory /work
     KVASS_TARGETS="$TARGET" KVASS_PREBUILT_UI=1 KVASS_STATIC_EXECUTABLE=1 sh tools/build.sh "$VERSION"

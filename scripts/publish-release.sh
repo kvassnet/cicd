@@ -5,10 +5,11 @@ dist_dir="${1:-dist}"
 release_repo="${2:?usage: publish-release.sh <dist_dir> <release_repo> [base_readme]}"
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 base_readme="${3:-${script_dir}/../README.md}"
-targets=(darwin-arm64 linux-arm64 linux-amd64 windows-amd64 android-arm64)
+targets=(darwin-arm64 linux-arm64 linux-aarch64-cortex-a53 linux-amd64 windows-amd64 android-arm64)
 
 test -f "${dist_dir}/kvass-core-${VERSION}-darwin-arm64.tar.gz.age"
 test -f "${dist_dir}/kvass-core-${VERSION}-linux-arm64.tar.gz.age"
+test -f "${dist_dir}/kvass-core-${VERSION}-linux-aarch64-cortex-a53.tar.gz.age"
 test -f "${dist_dir}/kvass-core-${VERSION}-linux-amd64.tar.gz.age"
 test -f "${dist_dir}/kvass-core-${VERSION}-windows-amd64.zip.age"
 test -f "${dist_dir}/kvass-core-${VERSION}-android-arm64.tar.gz.age"

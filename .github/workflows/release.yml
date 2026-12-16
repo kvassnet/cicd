@@ -217,11 +217,15 @@ jobs:
         run: _cicd/scripts/build-darwin-arm64.sh core "${{ needs.prepare.outputs.version }}"
 
       - name: Build & verify (Linux aarch64, GCC musl static)
-        if: matrix.os == 'linux' && matrix.libc == 'musl'
+        if: matrix.os == 'linux' && matrix.arch == 'arm64' && matrix.libc == 'musl'
         run: _cicd/scripts/build-linux-arm64.sh core "${{ needs.prepare.outputs.version }}"
 
+      - name: Build & verify (Linux aarch64 Cortex-A53, GCC glibc)
+        if: matrix.os == 'linux' && matrix.arch == 'aarch64-cortex-a53' && matrix.libc == 'glibc'
+        run: _cicd/scripts/build-linux-aarch64-cortex-a53.sh core "${{ needs.prepare.outputs.version }}"
+
       - name: Build & verify (Linux amd64, GCC glibc)
-        if: matrix.os == 'linux' && matrix.libc == 'glibc'
+        if: matrix.os == 'linux' && matrix.arch == 'amd64' && matrix.libc == 'glibc'
         run: _cicd/scripts/build-linux-amd64.sh core "${{ needs.prepare.outputs.version }}"
 
       - name: Build & verify (Windows amd64, MSVC)

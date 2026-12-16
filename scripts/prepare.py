@@ -33,6 +33,7 @@ def main() -> None:
     catalog = [
         {"name": "darwin-arm64", "target": "darwin/arm64", "os": "darwin", "arch": "arm64", "runner": "macos-latest"},
         {"name": "linux-arm64", "target": "linux/arm64", "os": "linux", "arch": "arm64", "libc": "musl", "runner": "ubuntu-26.04-arm"},
+        {"name": "linux-aarch64-cortex-a53", "target": "linux/aarch64-cortex-a53", "os": "linux", "arch": "aarch64-cortex-a53", "libc": "glibc", "runner": "ubuntu-24.04-arm"},
         {"name": "linux-amd64", "target": "linux/amd64", "os": "linux", "arch": "amd64", "libc": "glibc", "runner": "ubuntu-26.04"},
         {"name": "windows-amd64", "target": "windows/amd64", "os": "windows", "arch": "amd64", "runner": "windows-2025"},
         {"name": "android-arm64", "target": "android/arm64", "os": "android", "arch": "arm64", "runner": "ubuntu-26.04"},
