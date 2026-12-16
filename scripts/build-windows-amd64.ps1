@@ -29,13 +29,14 @@ try {
   $commit = (git rev-parse --short=8 HEAD).Trim()
   if ([string]::IsNullOrWhiteSpace($commit)) { throw "failed to read git commit" }
 
+  # Disable MSVC /LTCG on Windows CI: monolithic pass-2 LTO exceeds 16 GiB runner heap (C1002).
   $buildDir = "build-release-windows-amd64"
   & cmake -S . -B $buildDir -G Ninja `
     -DCMAKE_BUILD_TYPE=Release `
     -DKVASS_AMD64_V3=ON `
     -DKVASS_STATIC_WINDOWS=ON `
     -DKVASS_REQUIRE_ASM=ON `
-    -DKVASS_ENABLE_LTO=ON `
+    -DKVASS_ENABLE_LTO=OFF `
     -DKVASS_BUILD_TESTS=OFF `
     -DKVASS_BUILD_TOOLS=OFF `
     -DKVASS_VERSION_OVERRIDE="$Version" `
