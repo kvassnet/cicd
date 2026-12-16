@@ -2,7 +2,7 @@
 
 Release Build.
 
-## v0.6.9-rc.2
+## v0.6.9
 
-- kvass-core: `abdef3b6`
-- kvass-ui: `de0bbaf4`
+- kvass-core: `9bb59dab`
+- kvass-ui: `047e0cb8`
