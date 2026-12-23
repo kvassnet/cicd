@@ -127,6 +127,15 @@ jobs:
           ssh-key: ${{ secrets.KVASS_UI_DEPLOY_KEY }}
           persist-credentials: false
 
+      - uses: actions/checkout@v7
+        with:
+          repository: kvassnet/kvass-core
+          ref: ${{ needs.prepare.outputs.core_sha }}
+          path: kvass-core
+          ssh-key: ${{ secrets.KVASS_CORE_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: contract
+
       - name: Install age v1.4.0
         run: _cicd/scripts/install-age.sh
 
@@ -141,7 +150,10 @@ jobs:
           cache-dependency-path: kvass-ui/pnpm-lock.yaml
 
       - name: Build kvass-ui
+        env:
+          KVASS_CORE_DIR: ${{ github.workspace }}/kvass-core
         run: |
+          test -f "$KVASS_CORE_DIR/contract/config-schema.json"
           pnpm -C kvass-ui install --frozen-lockfile
           pnpm -C kvass-ui check
           pnpm -C kvass-ui build
