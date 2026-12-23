@@ -32,7 +32,7 @@ if [ ! -f "$ndk/build/cmake/android.toolchain.cmake" ]; then
   fi
   if [ -z "$sdkmgr" ]; then
     tmp_zip="$(mktemp)"
-    curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "$tmp_zip"
+    curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip" -o "$tmp_zip"
     mkdir -p "$sdk/cmdline-tools"
     unzip -q "$tmp_zip" -d "$sdk/cmdline-tools"
     rm -f "$tmp_zip"
