@@ -50,6 +50,29 @@ try {
   $stage = "dist\stage-windows-amd64\kvass-core"
   New-Item -ItemType Directory -Force -Path "$stage\resources\config" | Out-Null
   Copy-Item "$buildDir\kvass-core.exe" "$stage\kvass-core.exe"
+  $wintunDll = Join-Path $buildDir "wintun.dll"
+  if (-not (Test-Path $wintunDll)) {
+    $vendored = "third_party\wintun\bin\amd64\wintun.dll"
+    if (Test-Path $vendored) {
+      $wintunDll = $vendored
+    } else {
+      $zip = Join-Path $env:TEMP "wintun-0.14.1.zip"
+      $extract = Join-Path $env:TEMP ("wintun-" + [System.Guid]::NewGuid().ToString("N"))
+      Invoke-WebRequest -Uri "https://www.wintun.net/builds/wintun-0.14.1.zip" -OutFile $zip
+      $hash = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLowerInvariant()
+      if ($hash -ne "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51") {
+        throw "wintun-0.14.1.zip SHA-256 mismatch: $hash"
+      }
+      Expand-Archive -Path $zip -DestinationPath $extract -Force
+      $wintunDll = Join-Path $extract "wintun\bin\amd64\wintun.dll"
+    }
+  }
+  if (-not (Test-Path $wintunDll)) { throw "missing wintun.dll for Windows release archive" }
+  Copy-Item $wintunDll "$stage\wintun.dll"
+  $wintunLicense = "third_party\wintun\prebuilt-binaries-license.txt"
+  if (Test-Path $wintunLicense) {
+    Copy-Item $wintunLicense "$stage\wintun-LICENSE.txt"
+  }
   Copy-Item "resources\config\default.yaml" "$stage\resources\config\default.yaml"
   Copy-Item -Recurse "resources\ui" "$stage\resources\ui"
 
@@ -61,6 +84,7 @@ try {
   try {
     if (-not (Test-Path "$smoke\kvass-core\resources\config\default.yaml")) { throw "missing default.yaml" }
     if (-not (Test-Path "$smoke\kvass-core\resources\ui\index.html")) { throw "missing ui/index.html" }
+    if (-not (Test-Path "$smoke\kvass-core\wintun.dll")) { throw "missing wintun.dll" }
     $deps = (& dumpbin /dependents "$smoke\kvass-core\kvass-core.exe" | Out-String)
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host $deps
