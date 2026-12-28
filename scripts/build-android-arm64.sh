@@ -199,6 +199,16 @@ for sym in \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeReload \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeSetProtect \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeUpdateNetworkSnapshot \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeRuntimeSnapshot \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeSelectPolicy \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativePatchSettings \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeQueryDns \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeFlushDns \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeTrimMemory \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeTestPolicy \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeMatchRule \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeAddTemporaryRule \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeRemoveTemporaryRule \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeStartCaptureSession \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeStopCaptureSession \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeReadCaptureSession \
