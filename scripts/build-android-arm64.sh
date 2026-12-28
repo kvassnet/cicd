@@ -198,7 +198,13 @@ for sym in \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeSetRootGranted \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeReload \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeSetProtect \
-  Java_com_kvassnet_kfa_engine_NativeCore_nativeUpdateNetworkSnapshot
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeUpdateNetworkSnapshot \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeStartCaptureSession \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeStopCaptureSession \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeReadCaptureSession \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeStartPacketCaptureSession \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeStopPacketCaptureSession \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeReadPacketCaptureSession
 do
   echo "$dynsyms" | grep -E "[[:space:]]${sym}$"
 done
