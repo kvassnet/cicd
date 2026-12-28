@@ -214,7 +214,9 @@ for sym in \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeReadCaptureSession \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeStartPacketCaptureSession \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeStopPacketCaptureSession \
-  Java_com_kvassnet_kfa_engine_NativeCore_nativeReadPacketCaptureSession
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeReadPacketCaptureSession \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeGenerateMitmCa \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeExportMitmCa
 do
   echo "$dynsyms" | grep -E "[[:space:]]${sym}$"
 done
