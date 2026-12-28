@@ -195,6 +195,7 @@ for sym in \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeStop \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeRunning \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeStatus \
+  Java_com_kvassnet_kfa_engine_NativeCore_nativeSetRootGranted \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeReload \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeSetProtect \
   Java_com_kvassnet_kfa_engine_NativeCore_nativeUpdateNetworkSnapshot
