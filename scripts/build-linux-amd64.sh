@@ -28,6 +28,11 @@ if readelf -d "$smoke/kvass-core/kvass-core" 2>/dev/null | grep "(NEEDED)" | gre
   echo "Unexpected dynamic C++ runtime dependency" >&2
   exit 1
 fi
+if bad_glibc="$(readelf --version-info "$smoke/kvass-core/kvass-core" 2>/dev/null | sed -n 's/.*Name: \(GLIBC_[0-9.]*\).*/\1/p' | sort -u | awk -F'[_.]+' '$2 + 0 > 2 || ($2 + 0 == 2 && $3 + 0 > 39)')" && [ -n "$bad_glibc" ]; then
+  echo "Unexpected GLIBC > 2.39 symbol requirement:" >&2
+  echo "$bad_glibc" >&2
+  exit 1
+fi
 
 ver="$("$smoke/kvass-core/kvass-core" version)"
 echo "version output: $ver"
