@@ -177,7 +177,7 @@ jobs:
 
   build:
     needs: [prepare, ui]
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
@@ -249,11 +249,19 @@ jobs:
         if: matrix.os == 'android'
         run: _cicd/scripts/build-android-arm64.sh core "${{ needs.prepare.outputs.version }}"
 
+      - name: Build & verify (OpenWrt aarch64, musl SDK)
+        if: matrix.os == 'openwrt'
+        run: _cicd/scripts/build-openwrt.sh core "${{ needs.prepare.outputs.version }}" "${{ matrix.arch }}"
+
       - name: Encrypt release archive and record plaintext SHA-256 (POSIX)
-        if: matrix.os != 'windows'
+        if: matrix.os != 'windows' && matrix.os != 'openwrt'
         env:
           RELEASE_AGE_PUBLIC_KEY: ${{ secrets.RELEASE_AGE_PUBLIC_KEY }}
         run: _cicd/scripts/encrypt-release.sh core "${{ needs.prepare.outputs.version }}" "${{ matrix.target }}" "${{ matrix.name }}" "${{ matrix.os }}" "${{ matrix.arch }}" "${{ runner.temp }}/dist-enc"
+
+      - name: Stage OpenWrt packages and record SHA-256
+        if: matrix.os == 'openwrt'
+        run: _cicd/scripts/stage-openwrt.sh core "${{ needs.prepare.outputs.version }}" "${{ matrix.arch }}" "${{ matrix.target }}" "${{ matrix.name }}" "${{ runner.temp }}/dist-enc"
 
       - name: Encrypt release archive and record plaintext SHA-256 (Windows)
         if: matrix.os == 'windows'
@@ -267,6 +275,8 @@ jobs:
           name: dist-${{ matrix.name }}
           path: |
             ${{ runner.temp }}/dist-enc/*.age
+            ${{ runner.temp }}/dist-enc/*.apk
+            ${{ runner.temp }}/dist-enc/*.ipk
             ${{ runner.temp }}/dist-enc/plain-*.tsv
           compression-level: 0
           retention-days: 1

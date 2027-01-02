@@ -37,6 +37,10 @@ def main() -> None:
         {"name": "linux-amd64", "target": "linux/amd64", "os": "linux", "arch": "amd64", "libc": "glibc", "runner": "ubuntu-24.04"},
         {"name": "windows-amd64", "target": "windows/amd64", "os": "windows", "arch": "amd64", "runner": "windows-2025"},
         {"name": "android-arm64", "target": "android/arm64", "os": "android", "arch": "arm64", "runner": "ubuntu-26.04"},
+        {"name": "openwrt-aarch64_generic", "target": "openwrt/aarch64_generic", "os": "openwrt", "arch": "aarch64_generic", "runner": "ubuntu-26.04"},
+        {"name": "openwrt-aarch64_cortex-a76", "target": "openwrt/aarch64_cortex-a76", "os": "openwrt", "arch": "aarch64_cortex-a76", "runner": "ubuntu-26.04"},
+        {"name": "openwrt-aarch64_cortex-a72", "target": "openwrt/aarch64_cortex-a72", "os": "openwrt", "arch": "aarch64_cortex-a72", "runner": "ubuntu-26.04"},
+        {"name": "openwrt-aarch64_cortex-a53", "target": "openwrt/aarch64_cortex-a53", "os": "openwrt", "arch": "aarch64_cortex-a53", "runner": "ubuntu-26.04"},
     ]
     by_name = {item["name"]: item for item in catalog}
 
