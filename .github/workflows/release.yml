@@ -249,8 +249,30 @@ jobs:
         if: matrix.os == 'android'
         run: _cicd/scripts/build-android-arm64.sh core "${{ needs.prepare.outputs.version }}"
 
+      - name: Resolve OpenWrt SDK cache identity
+        id: openwrt-sdk
+        if: matrix.os == 'openwrt'
+        run: |
+          eval "$(_cicd/scripts/openwrt-sdk-meta.sh "${{ matrix.arch }}")"
+          cache_dir="${OPENWRT_CACHE_DIR:-${RUNNER_TEMP}/openwrt-sdk}"
+          mkdir -p "$cache_dir"
+          {
+            echo "sdk_file=${sdk_file}"
+            echo "sdk_sha=${sdk_sha}"
+            echo "cache_dir=${cache_dir}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Cache OpenWrt SDK archive
+        if: matrix.os == 'openwrt'
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.openwrt-sdk.outputs.cache_dir }}/${{ steps.openwrt-sdk.outputs.sdk_file }}
+          key: openwrt-sdk-${{ steps.openwrt-sdk.outputs.sdk_file }}-${{ steps.openwrt-sdk.outputs.sdk_sha }}
+
       - name: Build & verify (OpenWrt aarch64, musl SDK)
         if: matrix.os == 'openwrt'
+        env:
+          OPENWRT_CACHE_DIR: ${{ steps.openwrt-sdk.outputs.cache_dir }}
         run: _cicd/scripts/build-openwrt.sh core "${{ needs.prepare.outputs.version }}" "${{ matrix.arch }}"
 
       - name: Encrypt release archive and record plaintext SHA-256 (POSIX)
