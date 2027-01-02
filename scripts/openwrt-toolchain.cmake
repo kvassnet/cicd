@@ -1,0 +1,72 @@
+# CMake toolchain for OpenWrt aarch64 musl SDKs (host Linux x86_64).
+# Required environment:
+#   OPENWRT_SDK     extracted SDK root
+#   OPENWRT_ARCH    package architecture (aarch64_generic, aarch64_cortex-a53, ...)
+
+if(NOT DEFINED ENV{OPENWRT_SDK} OR "$ENV{OPENWRT_SDK}" STREQUAL "")
+  message(FATAL_ERROR "OPENWRT_SDK is required")
+endif()
+if(NOT DEFINED ENV{OPENWRT_ARCH} OR "$ENV{OPENWRT_ARCH}" STREQUAL "")
+  message(FATAL_ERROR "OPENWRT_ARCH is required")
+endif()
+
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR aarch64)
+
+set(_ow_sdk "$ENV{OPENWRT_SDK}")
+file(GLOB _ow_toolchain_dirs "${_ow_sdk}/staging_dir/toolchain-*")
+list(LENGTH _ow_toolchain_dirs _ow_toolchain_count)
+if(_ow_toolchain_count LESS 1)
+  message(FATAL_ERROR "OpenWrt toolchain directory not found under ${_ow_sdk}/staging_dir")
+endif()
+list(GET _ow_toolchain_dirs 0 _ow_toolchain)
+
+if(DEFINED ENV{OPENWRT_CC} AND NOT "$ENV{OPENWRT_CC}" STREQUAL "")
+  set(CMAKE_C_COMPILER "$ENV{OPENWRT_CC}")
+endif()
+if(DEFINED ENV{OPENWRT_CXX} AND NOT "$ENV{OPENWRT_CXX}" STREQUAL "")
+  set(CMAKE_CXX_COMPILER "$ENV{OPENWRT_CXX}")
+endif()
+
+file(GLOB _ow_gcc "${_ow_toolchain}/bin/*-openwrt-linux-musl-gcc")
+file(GLOB _ow_gxx "${_ow_toolchain}/bin/*-openwrt-linux-musl-g++")
+file(GLOB _ow_ar "${_ow_toolchain}/bin/*-openwrt-linux-musl-ar")
+file(GLOB _ow_ranlib "${_ow_toolchain}/bin/*-openwrt-linux-musl-ranlib")
+file(GLOB _ow_strip "${_ow_toolchain}/bin/*-openwrt-linux-musl-strip")
+if(NOT CMAKE_C_COMPILER OR NOT CMAKE_CXX_COMPILER)
+  if(NOT _ow_gcc OR NOT _ow_gxx)
+    message(FATAL_ERROR "OpenWrt cross gcc/g++ not found in ${_ow_toolchain}/bin")
+  endif()
+  list(GET _ow_gcc 0 CMAKE_C_COMPILER)
+  list(GET _ow_gxx 0 CMAKE_CXX_COMPILER)
+endif()
+if(_ow_ar)
+  list(GET _ow_ar 0 CMAKE_AR)
+endif()
+if(_ow_ranlib)
+  list(GET _ow_ranlib 0 CMAKE_RANLIB)
+endif()
+if(_ow_strip)
+  list(GET _ow_strip 0 CMAKE_STRIP)
+endif()
+
+file(GLOB _ow_target_dirs "${_ow_sdk}/staging_dir/target-*")
+if(_ow_target_dirs)
+  list(GET _ow_target_dirs 0 CMAKE_SYSROOT)
+  set(CMAKE_FIND_ROOT_PATH "${CMAKE_SYSROOT}" "${_ow_toolchain}")
+endif()
+
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+
+get_filename_component(_ow_compat "${CMAKE_CURRENT_LIST_DIR}/openwrt-compat" ABSOLUTE)
+set(CMAKE_C_FLAGS_INIT "-Os -pipe -I${_ow_compat}")
+set(CMAKE_CXX_FLAGS_INIT "-Os -pipe -I${_ow_compat}")
+# OpenWrt musl SDK keeps unwind symbols in libgcc_eh.a; fully static C++ links need it.
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-Wl,--no-as-needed -lgcc_eh -lgcc -Wl,--as-needed")
+
+if("$ENV{OPENWRT_ARCH}" STREQUAL "aarch64_cortex-a53")
+  set(KVASS_ARM64_CORTEX_A53 ON CACHE BOOL "OpenWrt Cortex-A53" FORCE)
+endif()
