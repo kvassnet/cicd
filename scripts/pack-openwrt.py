@@ -32,7 +32,11 @@ def parse_args() -> argparse.Namespace:
 
 def iter_stage_paths(stage: Path) -> list[Path]:
     paths: list[Path] = []
-    for root, dirs, files in os.walk(stage, followlinks=False):
+
+    def raise_walk_error(err: OSError) -> None:
+        raise err
+
+    for root, dirs, files in os.walk(stage, followlinks=False, onerror=raise_walk_error):
         dirs.sort()
         files.sort()
         root_path = Path(root)

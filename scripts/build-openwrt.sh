@@ -6,32 +6,10 @@ version="${2:?missing version}"
 arch="${3:?missing architecture}"
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 
-case "$arch" in
-  aarch64_generic)
-    sdk_target="armsr/armv8"
-    sdk_file="openwrt-sdk-25.12.7-armsr-armv8_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
-    sdk_sha="ad105188a7a5152096a49123c679d0a2ffdb921dedb3c0d048b726568abf4d34"
-    ;;
-  aarch64_cortex-a53)
-    sdk_target="mediatek/filogic"
-    sdk_file="openwrt-sdk-25.12.7-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
-    sdk_sha="de190954b4beff475f1b1a4dcd076ad55612a66ab3db4e01abada876ef8348bb"
-    ;;
-  aarch64_cortex-a72)
-    sdk_target="bcm27xx/bcm2711"
-    sdk_file="openwrt-sdk-25.12.7-bcm27xx-bcm2711_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
-    sdk_sha="8b3a13f5ab99037556db6bd52e3c0e337b44f817d222e65cddde322cf31c4d50"
-    ;;
-  aarch64_cortex-a76)
-    sdk_target="bcm27xx/bcm2712"
-    sdk_file="openwrt-sdk-25.12.7-bcm27xx-bcm2712_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
-    sdk_sha="b2af26efdf503dec5b58a6743074b177f3c13c176696b2c6260fe0413c3285ef"
-    ;;
-  *)
-    echo "unsupported OpenWrt architecture: $arch" >&2
-    exit 1
-    ;;
-esac
+eval "$("$script_dir/openwrt-sdk-meta.sh" "$arch")"
+test -n "$sdk_target"
+test -n "$sdk_file"
+test -n "$sdk_sha"
 
 test "$(uname -s)" = "Linux"
 test "$(uname -m)" = "x86_64"
@@ -64,20 +42,46 @@ sdk_dir="$cache_root/${sdk_file%.tar.zst}"
 
 download_archive() {
   local dest="$1" sha="$2" url_path="$3"
+  local partial="$dest.partial"
   if [ -f "$dest" ] && echo "$sha  $dest" | sha256sum -c --status; then
     return 0
   fi
-  local url
+  # Drop a restored or leftover archive that failed SHA256 so a later cache
+  # save cannot keep the bad file.
+  rm -f "$dest"
+  local url attempt
   for url in \
     "https://downloads.cdn.openwrt.org/releases/25.12.7/targets/${url_path}" \
     "https://downloads.openwrt.org/releases/25.12.7/targets/${url_path}"; do
-    if curl -fL --retry 4 --retry-delay 4 -C - -o "$dest.partial" "$url"; then
-      if echo "$sha  $dest.partial" | sha256sum -c; then
-        mv "$dest.partial" "$dest"
+    for attempt in 1 2 3 4 5 6 7 8; do
+      echo "downloading $url_path from $url (attempt $attempt)"
+      # OpenWrt mirrors have dropped HTTP/2 streams mid-transfer. Stay on
+      # HTTP/1.1, retry transport errors, and keep the partial file so the
+      # next attempt resumes instead of starting over.
+      curl_rc=0
+      curl -fL --http1.1 \
+        --retry 8 --retry-delay 2 --retry-all-errors --retry-connrefused \
+        --connect-timeout 30 --speed-limit 1 --speed-time 60 \
+        -C - -o "$partial" "$url" || curl_rc=$?
+      if [ "$curl_rc" -eq 0 ]; then
+        if echo "$sha  $partial" | sha256sum -c; then
+          mv "$partial" "$dest"
+          return 0
+        fi
+        echo "checksum mismatch for $url_path from $url" >&2
+        rm -f "$partial"
+      elif [ -f "$partial" ] && echo "$sha  $partial" | sha256sum -c --status; then
+        mv "$partial" "$dest"
         return 0
+      else
+        echo "download interrupted from $url (curl $curl_rc); keeping partial for resume" >&2
+        # 33 = HTTP range error, 36 = could not resume. Drop an unusable partial.
+        if [ "$curl_rc" -eq 33 ] || [ "$curl_rc" -eq 36 ]; then
+          rm -f "$partial"
+        fi
       fi
-    fi
-    rm -f "$dest.partial"
+      sleep $((attempt * 2))
+    done
   done
   echo "failed to download $url_path" >&2
   return 1
@@ -237,6 +241,20 @@ overlay="$script_dir/openwrt-overlay"
 test -d "$overlay"
 cp -R "$overlay/." "$stage/"
 chmod 0755 "$stage/etc/init.d/kvass" \
+  "$stage/etc/uci-defaults/99-kvass" \
+  "$stage/usr/libexec/kvass/ctl" \
+  "$stage/usr/libexec/rpcd/luci.kvass"
+chmod 0644 "$stage/etc/config/kvass" \
+  "$stage/usr/share/luci/menu.d/luci-app-kvass.json" \
+  "$stage/usr/share/rpcd/acl.d/luci-app-kvass.json" \
+  "$stage/www/luci-static/resources/view/kvass/overview.js"
+# UI transit decrypts with umask 077, so staged resources/ui is 0700/0600.
+# After the later chown to root those paths are unreadable to the runner and
+# apk mkpkg fails with "Permission denied". Keep execute bits, add read, and
+# make directories traversable before recording root ownership.
+chmod -R a+rX "$stage"
+chmod 0755 "$stage/usr/lib/kvass/kvass-core" \
+  "$stage/etc/init.d/kvass" \
   "$stage/etc/uci-defaults/99-kvass" \
   "$stage/usr/libexec/kvass/ctl" \
   "$stage/usr/libexec/rpcd/luci.kvass"
