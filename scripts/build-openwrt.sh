@@ -42,7 +42,11 @@ command -v ninja >/dev/null 2>&1 || need_pkgs+=(ninja-build)
 command -v cmake >/dev/null 2>&1 || need_pkgs+=(cmake)
 command -v file >/dev/null 2>&1 || need_pkgs+=(file)
 command -v readelf >/dev/null 2>&1 || need_pkgs+=(binutils)
-command -v qemu-aarch64-static >/dev/null 2>&1 || command -v qemu-aarch64 >/dev/null 2>&1 || need_pkgs+=(qemu-user-static)
+# ubuntu-26.04 no longer ships an installable qemu-user-static package.
+# qemu-user provides /usr/bin/qemu-aarch64, which the smoke test already accepts.
+if ! command -v qemu-aarch64-static >/dev/null 2>&1 && ! command -v qemu-aarch64 >/dev/null 2>&1; then
+  need_pkgs+=(qemu-user)
+fi
 if [ "${#need_pkgs[@]}" -gt 0 ]; then
   sudo apt-get update -qq
   sudo apt-get install -y -qq "${need_pkgs[@]}"
@@ -51,6 +55,7 @@ command -v zstd >/dev/null
 command -v cmake >/dev/null
 command -v ninja >/dev/null
 command -v python3 >/dev/null
+command -v qemu-aarch64-static >/dev/null 2>&1 || command -v qemu-aarch64 >/dev/null
 
 cache_root="${OPENWRT_CACHE_DIR:-${RUNNER_TEMP:-/tmp}/openwrt-sdk}"
 mkdir -p "$cache_root"
