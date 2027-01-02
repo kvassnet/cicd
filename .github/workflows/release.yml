@@ -13,7 +13,7 @@ on:
         required: true
         default: main
       version:
-        description: 'Release version tag (e.g. v0.5.3; defaults to core_ref if it starts with v)'
+        description: 'Release version tag (e.g. v0.7.0 or 0.7.0; defaults to core_ref if it starts with v)'
         required: false
         default: ''
       publish:
