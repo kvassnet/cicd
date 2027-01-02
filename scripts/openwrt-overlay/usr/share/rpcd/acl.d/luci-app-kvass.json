@@ -1,0 +1,24 @@
+{
+	"luci-app-kvass": {
+		"description": "Grant access to Kvass status and controls",
+		"read": {
+			"ubus": {
+				"luci.kvass": [ "status" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"luci.kvass": [
+					"start",
+					"stop",
+					"set_autostart",
+					"set_access",
+					"set_secret",
+					"set_port",
+					"set_enhanced",
+					"set_gateway"
+				]
+			}
+		}
+	}
+}

@@ -1,0 +1,70 @@
+#!/bin/sh
+CTL="/usr/libexec/kvass/ctl"
+
+json_field() {
+	printf '%s' "$1" | jsonfilter -e "@.$2" 2>/dev/null || true
+}
+
+truthy() {
+	[ "$1" = "true" ] || [ "$1" = "1" ]
+}
+
+case "$1" in
+	list)
+		cat <<'EOF'
+{
+  "status": {},
+  "start": {},
+  "stop": {},
+  "set_autostart": { "enabled": true },
+  "set_access": { "access": "lan" },
+  "set_secret": { "secret": "" },
+  "set_port": { "port": 9898 },
+  "set_enhanced": { "enabled": true },
+  "set_gateway": { "enabled": true }
+}
+EOF
+		;;
+	call)
+		input="$(cat)"
+		case "$2" in
+			status) "$CTL" status ;;
+			start) "$CTL" start ;;
+			stop) "$CTL" stop ;;
+			set_autostart)
+				if truthy "$(json_field "$input" enabled)"; then
+					"$CTL" set-autostart 1
+				else
+					"$CTL" set-autostart 0
+				fi
+				echo '{"ok":true}'
+				;;
+			set_access)
+				"$CTL" set-access "$(json_field "$input" access)"
+				;;
+			set_secret)
+				"$CTL" set-secret "$(json_field "$input" secret)"
+				;;
+			set_port)
+				"$CTL" set-port "$(json_field "$input" port)"
+				;;
+			set_enhanced)
+				if truthy "$(json_field "$input" enabled)"; then
+					"$CTL" set-enhanced 1
+				else
+					"$CTL" set-enhanced 0
+				fi
+				;;
+			set_gateway)
+				if truthy "$(json_field "$input" enabled)"; then
+					"$CTL" set-gateway 1
+				else
+					"$CTL" set-gateway 0
+				fi
+				;;
+			*)
+				echo '{"ok":false,"error":"unknown method"}'
+				;;
+		esac
+		;;
+esac

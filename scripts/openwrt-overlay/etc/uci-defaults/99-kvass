@@ -1,0 +1,10 @@
+#!/bin/sh
+autostart="$(uci -q get kvass.main.autostart 2>/dev/null || echo 0)"
+if [ "$autostart" = "1" ]; then
+	/etc/init.d/kvass enable >/dev/null 2>&1 || true
+else
+	/etc/init.d/kvass disable >/dev/null 2>&1 || true
+fi
+/etc/init.d/rpcd reload >/dev/null 2>&1 || true
+rm -f /tmp/luci-indexcache /tmp/luci-indexcache.*
+exit 0

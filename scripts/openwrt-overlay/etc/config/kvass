@@ -1,0 +1,5 @@
+config kvass 'main'
+	option enabled '0'
+	option autostart '0'
+	option port '9898'
+	option access 'lan'

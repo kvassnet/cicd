@@ -1,0 +1,13 @@
+{
+	"admin/services/kvass": {
+		"title": "Kvass",
+		"order": 70,
+		"action": {
+			"type": "view",
+			"path": "kvass/overview"
+		},
+		"depends": {
+			"acl": [ "luci-app-kvass" ]
+		}
+	}
+}
